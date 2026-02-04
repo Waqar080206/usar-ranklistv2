@@ -99,6 +99,19 @@ const elements = {
 // ============================================
 // GPA Calculation
 // ============================================
+
+// Calculate grade from total marks (out of 100)
+function getGradeFromMarks(total) {
+    if (total >= 90) return 'O';
+    if (total >= 75) return 'A+';
+    if (total >= 65) return 'A';
+    if (total >= 55) return 'B+';
+    if (total >= 50) return 'B';
+    if (total >= 45) return 'C';
+    if (total >= 40) return 'P';
+    return 'F';
+}
+
 function calculateSGPA(student) {
     if (!student.subjects || student.subjects.length === 0) {
         return 0;
@@ -109,7 +122,16 @@ function calculateSGPA(student) {
     
     student.subjects.forEach(sub => {
         const credits = sub.credits || 0;
-        const gp = gradeMap[sub.grade] || 0;
+        
+        // Treat null internal as 0/40 and null external as 0/60
+        const internal = sub.internal !== null && sub.internal !== undefined ? sub.internal : 0;
+        const external = sub.external !== null && sub.external !== undefined ? sub.external : 0;
+        const calculatedTotal = internal + external;
+        
+        // Calculate grade from the marks (treating null as 0)
+        const calculatedGrade = getGradeFromMarks(calculatedTotal);
+        const gp = gradeMap[calculatedGrade] || 0;
+        
         totalCredits += credits;
         totalPoints += credits * gp;
     });

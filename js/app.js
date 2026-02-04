@@ -18,6 +18,55 @@ const gradeMap = {
 };
 
 // ============================================
+// Subject Name Mapping
+// ============================================
+const subjectMap = {
+    "ARA203": "Introduction to Robotics",
+    "ARA205": "Structure and Mechanics of Materials",
+    "ARA207": "Internet of Things",
+    "ARA209": "Analog & Digital Electronics",
+    "ARA251": "Robotics Lab",
+    "ARA255": "Internet of Things Lab",
+    "ARA257": "Structure and Mechanics of Materials Lab",
+
+    "ARI203": "Artificial Intelligence and Its Applications",
+    "ARI205": "Computer Networks",
+    "ARI207": "Analog Electronics",
+    "ARI209": "Mechatronic Systems and Applications",
+    "ARI251": "Artificial Intelligence Lab",
+    "ARI253": "Electronics Lab",
+    "ARI255": "Mechatronic Systems and Applications Lab",
+    "ARI257": "Computer Networks Lab",
+    "ARI305": "Data Analytics",
+    "ARI307": "Principles of Communication Systems",
+    "ARI309": "Software Engineering",
+    "ARI351": "Data Analytics Lab",
+    "ARI353": "Principles of Communication Systems Lab",
+
+    "ART355": "Summer Training Report",
+    "ART357": "NSS / NCC / Cultural / Technical Activities",
+
+    "BS201": "Linear Algebra and Numerical Methods",
+    "HSAR211": "Engineering Economics",
+    "HSAR301": "Elements of Indian History for Engineers",
+    "MSAR303": "Entrepreneurship Mindset"
+};
+
+// Helper function to get subject name
+function getSubjectName(paperId) {
+    return subjectMap[paperId] || paperId;
+}
+
+// Helper function to get formatted subject display: (CODE) Name
+function getSubjectDisplay(paperId) {
+    const name = subjectMap[paperId];
+    if (name) {
+        return `(${paperId}) ${name}`;
+    }
+    return `(${paperId})`;
+}
+
+// ============================================
 // State Management
 // ============================================
 const state = {
@@ -76,9 +125,7 @@ const elements = {
     percentageChart: document.getElementById('percentageChart'),
     topPerformers: document.getElementById('topPerformers'),
     
-    // Subjects
-    subjectSelect: document.getElementById('subjectSelect'),
-    subjectAnalysis: document.getElementById('subjectAnalysis'),
+
     
     // Modal
     studentModal: document.getElementById('studentModal'),
@@ -223,9 +270,6 @@ function initializeFilters() {
         option.textContent = batch;
         elements.batchFilter.appendChild(option);
     });
-    
-    // Populate subjects
-    populateSubjects();
 }
 
 function shortenProgramme(prog) {
@@ -709,165 +753,6 @@ function updateTopPerformers() {
 }
 
 // ============================================
-// Subjects Analysis
-// ============================================
-function populateSubjects() {
-    const subjects = new Map();
-    
-    state.students.forEach(student => {
-        if (student.subjects) {
-            student.subjects.forEach(subject => {
-                if (subject.paper_id && !subjects.has(subject.paper_id)) {
-                    subjects.set(subject.paper_id, subject);
-                }
-            });
-        }
-    });
-    
-    const sortedSubjects = [...subjects.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    
-    sortedSubjects.forEach(([paperId, subject]) => {
-        const option = document.createElement('option');
-        option.value = paperId;
-        option.textContent = `${paperId} (${subject.credits || '?'} credits)`;
-        elements.subjectSelect.appendChild(option);
-    });
-}
-
-function showSubjectAnalysis(paperId) {
-    if (!paperId) {
-        elements.subjectAnalysis.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-icon">📚</div>
-                <h3 class="empty-title">Select a Subject</h3>
-                <p class="empty-text">Choose a subject from the dropdown above to view detailed analysis and statistics.</p>
-            </div>
-        `;
-        return;
-    }
-    
-    // Collect data for this subject
-    const subjectData = [];
-    state.filteredStudents.forEach(student => {
-        if (student.subjects) {
-            const subject = student.subjects.find(s => s.paper_id === paperId);
-            if (subject) {
-                subjectData.push({
-                    ...subject,
-                    studentName: student.name,
-                    rollNo: student.roll_no
-                });
-            }
-        }
-    });
-    
-    if (subjectData.length === 0) {
-        elements.subjectAnalysis.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-icon">🔍</div>
-                <h3 class="empty-title">No Data Found</h3>
-                <p class="empty-text">No students found with this subject in the current filter selection.</p>
-            </div>
-        `;
-        return;
-    }
-    
-    // Calculate statistics
-    const totals = subjectData.map(s => s.total || 0);
-    const avg = totals.reduce((a, b) => a + b, 0) / totals.length;
-    const highest = Math.max(...totals);
-    const lowest = Math.min(...totals);
-    const passCount = subjectData.filter(s => s.grade && s.grade !== 'F').length;
-    const passRate = (passCount / subjectData.length * 100).toFixed(0);
-    
-    // Calculate average grade points
-    const gradePoints = subjectData.map(s => gradeMap[s.grade] || 0);
-    const avgGP = gradePoints.reduce((a, b) => a + b, 0) / gradePoints.length;
-    
-    // Grade distribution
-    const grades = { 'O': 0, 'A+': 0, 'A': 0, 'B+': 0, 'B': 0, 'C': 0, 'P': 0, 'F': 0 };
-    subjectData.forEach(s => {
-        if (s.grade && grades.hasOwnProperty(s.grade)) {
-            grades[s.grade]++;
-        }
-    });
-    
-    const maxGradeCount = Math.max(...Object.values(grades), 1);
-    
-    elements.subjectAnalysis.innerHTML = `
-        <div class="cards-grid">
-            <div class="card">
-                <div class="card-label">Students</div>
-                <div class="card-value">${subjectData.length}</div>
-            </div>
-            <div class="card">
-                <div class="card-label">Avg Grade Point</div>
-                <div class="card-value">${avgGP.toFixed(2)}</div>
-            </div>
-            <div class="card">
-                <div class="card-label">Highest Marks</div>
-                <div class="card-value">${highest}</div>
-            </div>
-            <div class="card">
-                <div class="card-label">Pass Rate</div>
-                <div class="card-value">${passRate}%</div>
-            </div>
-        </div>
-        
-        <div class="chart-container">
-            <h3 class="chart-title">Grade Distribution — ${paperId}</h3>
-            <div class="bar-chart">
-                ${Object.entries(grades).map(([grade, count]) => `
-                    <div class="bar-item">
-                        <span class="bar-label">${grade}</span>
-                        <div class="bar-track">
-                            <div class="bar-fill" style="width: ${(count / maxGradeCount * 100)}%"></div>
-                        </div>
-                        <span class="bar-value">${count}</span>
-                    </div>
-                `).join('')}
-            </div>
-        </div>
-        
-        <div class="chart-container">
-            <h3 class="chart-title">Top Performers — ${paperId}</h3>
-            <div class="table-container">
-                <table class="subjects-table">
-                    <thead>
-                        <tr>
-                            <th>Rank</th>
-                            <th>Student</th>
-                            <th>Internal</th>
-                            <th>External</th>
-                            <th>Total</th>
-                            <th>Grade</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${subjectData
-                            .sort((a, b) => (b.total || 0) - (a.total || 0))
-                            .slice(0, 10)
-                            .map((s, i) => `
-                                <tr>
-                                    <td class="mono">${i + 1}</td>
-                                    <td>
-                                        <div class="student-name">${s.studentName}</div>
-                                        <div class="student-roll">${s.rollNo}</div>
-                                    </td>
-                                    <td class="mono">${s.internal || '—'}</td>
-                                    <td class="mono">${s.external || '—'}</td>
-                                    <td class="mono">${s.total || '—'}</td>
-                                    <td><span class="grade-badge grade-${s.grade?.replace('+', '-plus') || ''}">${s.grade || '—'}</span></td>
-                                </tr>
-                            `).join('')}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    `;
-}
-
-// ============================================
 // Modal
 // ============================================
 function showStudentModal(rollNo) {
@@ -909,16 +794,24 @@ function showStudentModal(rollNo) {
     `;
     
     if (student.subjects && student.subjects.length > 0) {
-        elements.modalSubjects.innerHTML = student.subjects.map(subject => `
-            <tr>
-                <td class="mono">${subject.paper_id || '—'}</td>
-                <td class="mono">${subject.credits || '—'}</td>
-                <td class="mono">${subject.internal || '—'}</td>
-                <td class="mono">${subject.external || '—'}</td>
-                <td class="mono">${subject.total || '—'}</td>
-                <td><span class="grade-badge grade-${subject.grade?.replace('+', '-plus') || ''}">${subject.grade || '—'}</span></td>
-            </tr>
-        `).join('');
+        elements.modalSubjects.innerHTML = student.subjects.map(subject => {
+            // Recalculate grade based on marks (treating null as 0)
+            const internal = subject.internal ?? 0;
+            const external = subject.external ?? 0;
+            const calculatedTotal = internal + external;
+            const calculatedGrade = getGradeFromMarks(calculatedTotal);
+            
+            return `
+                <tr>
+                    <td title="${getSubjectDisplay(subject.paper_id)}">${getSubjectDisplay(subject.paper_id)}</td>
+                    <td class="mono">${subject.credits || '—'}</td>
+                    <td class="mono">${subject.internal ?? 0}</td>
+                    <td class="mono">${subject.external ?? 0}</td>
+                    <td class="mono">${calculatedTotal}</td>
+                    <td><span class="grade-badge grade-${calculatedGrade?.replace('+', '-plus') || ''}">${calculatedGrade || '—'}</span></td>
+                </tr>
+            `;
+        }).join('');
     } else {
         elements.modalSubjects.innerHTML = `
             <tr>
@@ -1117,11 +1010,6 @@ function initEventListeners() {
                 tabBtn.click();
             }
         });
-    });
-    
-    // Subject select
-    elements.subjectSelect.addEventListener('change', (e) => {
-        showSubjectAnalysis(e.target.value);
     });
     
     // Modal close

@@ -1711,3 +1711,88 @@ tbody tr:hover .score-sub {
 }
 
 /* ...existing code... */
+/* ...existing code... */
+
+/* Searchable Subject Dropdown */
+.subject-dropdown {
+    position: relative;
+    width: 100%;
+}
+
+.subject-dropdown-input {
+    display: flex;
+    align-items: center;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.subject-dropdown-input input {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    outline: none;
+}
+
+.subject-dropdown-input input::placeholder {
+    color: var(--text-muted);
+}
+
+.subject-dropdown-input .dropdown-arrow {
+    padding: 0.75rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    transition: transform var(--transition);
+}
+
+.subject-dropdown.open .dropdown-arrow {
+    transform: rotate(180deg);
+}
+
+.subject-dropdown-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    max-height: 300px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+    box-shadow: var(--shadow-lg);
+}
+
+.subject-dropdown.open .subject-dropdown-list {
+    display: block;
+}
+
+.subject-option {
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    transition: background var(--transition);
+    border-bottom: 1px solid var(--border);
+}
+
+.subject-option:last-child {
+    border-bottom: none;
+}
+
+.subject-option:hover {
+    background: var(--bg-tertiary);
+}
+
+.subject-option[data-value=""] {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* ...existing code... */

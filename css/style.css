@@ -1649,3 +1649,65 @@ footer::before {
 }
 
 /* ...existing code... */
+/* ...existing code... */
+
+/* ----- Ranking Toggle ----- */
+.ranking-toggle {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: var(--space-4);
+    background: var(--background);
+    border: none;
+    border-bottom: 2px solid var(--foreground);
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.ranking-toggle:hover {
+    background: var(--foreground);
+    color: var(--background);
+}
+
+.ranking-toggle:focus-visible {
+    outline: 3px solid var(--foreground);
+    outline-offset: 3px;
+}
+
+.toggle-active {
+    font-weight: 700;
+    color: inherit;
+}
+
+.toggle-inactive {
+    font-weight: 400;
+    opacity: 0.5;
+}
+
+.ranking-toggle:hover .toggle-active,
+.ranking-toggle:hover .toggle-inactive {
+    color: inherit;
+}
+
+/* ----- Score Cell (GPA mode) ----- */
+.score-cell {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 700;
+}
+
+.score-sub {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--muted-foreground);
+    margin-top: var(--space-1);
+}
+
+tbody tr:hover .score-sub {
+    color: var(--border-light);
+}
+
+/* ...existing code... */

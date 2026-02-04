@@ -73,6 +73,13 @@
                         </select>
                     </div>
                     
+                    <div class="filter-group">
+                        <label>Rank By</label>
+                        <button class="ranking-toggle" id="rankingMethodToggle" aria-label="Toggle ranking method">
+                            <span class="toggle-active">SGPA</span> / <span class="toggle-inactive">%</span>
+                        </button>
+                    </div>
+                    
                     <div class="filter-group search-container">
                         <label for="searchInput">Search</label>
                         <input type="search" id="searchInput" placeholder="Search by name or roll number...">
@@ -91,11 +98,11 @@
                     </div>
                     <div class="stat-item">
                         <span class="stat-value" id="avgPercentage">—</span>
-                        <span class="stat-label">Avg %</span>
+                        <span class="stat-label" id="avgLabel">Avg SGPA</span>
                     </div>
                     <div class="stat-item">
                         <span class="stat-value" id="highestPercentage">—</span>
-                        <span class="stat-label">Highest</span>
+                        <span class="stat-label" id="highestLabel">Highest SGPA</span>
                     </div>
                 </div>
                 <div class="stats-actions">
@@ -131,7 +138,7 @@
                                 <th data-sort="programme">Programme</th>
                                 <th data-sort="semester">Sem</th>
                                 <th data-sort="batch">Batch</th>
-                                <th data-sort="percentage">Percentage</th>
+                                <th data-sort="score" id="scoreHeader">SGPA</th>
                                 <th data-sort="total_marks">Marks</th>
                             </tr>
                         </thead>
@@ -156,11 +163,11 @@
                         <div class="card-value" id="analyticsTotal">—</div>
                     </div>
                     <div class="card">
-                        <div class="card-label">Average Percentage</div>
+                        <div class="card-label" id="analyticsAvgLabel">Average SGPA</div>
                         <div class="card-value" id="analyticsAvg">—</div>
                     </div>
                     <div class="card">
-                        <div class="card-label">Highest Score</div>
+                        <div class="card-label" id="analyticsHighLabel">Highest SGPA</div>
                         <div class="card-value" id="analyticsHigh">—</div>
                     </div>
                     <div class="card">
@@ -177,9 +184,9 @@
                     </div>
                 </div>
 
-                <!-- Percentage Distribution -->
+                <!-- Score Distribution -->
                 <div class="chart-container">
-                    <h3 class="chart-title">Percentage Distribution</h3>
+                    <h3 class="chart-title">Score Distribution</h3>
                     <div class="bar-chart" id="percentageChart">
                         <!-- Dynamic chart -->
                     </div>

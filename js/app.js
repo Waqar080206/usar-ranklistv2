@@ -4,6 +4,20 @@
  */
 
 // ============================================
+// Grade to GPA Mapping
+// ============================================
+const gradeMap = {
+    "O": 10,
+    "A+": 9,
+    "A": 8,
+    "B+": 7,
+    "B": 6,
+    "C": 5,
+    "P": 4,
+    "F": 0
+};
+
+// ============================================
 // State Management
 // ============================================
 const state = {
@@ -13,6 +27,7 @@ const state = {
     itemsPerPage: 25,
     sortColumn: 'rank',
     sortDirection: 'asc',
+    rankingMethod: 'gpa', // 'gpa' or 'percentage'
     filters: {
         programme: '',
         semester: '',
@@ -31,16 +46,20 @@ const elements = {
     batchFilter: document.getElementById('batchFilter'),
     searchInput: document.getElementById('searchInput'),
     resetFilters: document.getElementById('resetFilters'),
+    rankingMethodToggle: document.getElementById('rankingMethodToggle'),
     
     // Stats
     totalStudents: document.getElementById('totalStudents'),
     avgPercentage: document.getElementById('avgPercentage'),
     highestPercentage: document.getElementById('highestPercentage'),
+    avgLabel: document.getElementById('avgLabel'),
+    highestLabel: document.getElementById('highestLabel'),
     
     // Table
     ranklistBody: document.getElementById('ranklistBody'),
     ranklistTable: document.getElementById('ranklistTable'),
     pagination: document.getElementById('pagination'),
+    scoreHeader: document.getElementById('scoreHeader'),
     
     // Tabs
     tabButtons: document.querySelectorAll('.tab-btn'),
@@ -51,6 +70,8 @@ const elements = {
     analyticsAvg: document.getElementById('analyticsAvg'),
     analyticsHigh: document.getElementById('analyticsHigh'),
     analyticsPass: document.getElementById('analyticsPass'),
+    analyticsAvgLabel: document.getElementById('analyticsAvgLabel'),
+    analyticsHighLabel: document.getElementById('analyticsHighLabel'),
     gradeChart: document.getElementById('gradeChart'),
     percentageChart: document.getElementById('percentageChart'),
     topPerformers: document.getElementById('topPerformers'),
@@ -76,6 +97,29 @@ const elements = {
 };
 
 // ============================================
+// GPA Calculation
+// ============================================
+function calculateSGPA(student) {
+    if (!student.subjects || student.subjects.length === 0) {
+        return 0;
+    }
+    
+    let totalCredits = 0;
+    let totalPoints = 0;
+    
+    student.subjects.forEach(sub => {
+        const credits = sub.credits || 0;
+        const gp = gradeMap[sub.grade] || 0;
+        totalCredits += credits;
+        totalPoints += credits * gp;
+    });
+    
+    if (totalCredits === 0) return 0;
+    
+    return totalPoints / totalCredits;
+}
+
+// ============================================
 // Data Loading
 // ============================================
 async function loadData() {
@@ -92,11 +136,13 @@ async function loadData() {
             student && student.roll_no && student.name && student.percentage !== undefined
         );
         
-        // Initial sort by percentage (highest first), then assign ranks
-        state.students.sort((a, b) => b.percentage - a.percentage);
-        state.students.forEach((student, index) => {
-            student.rank = index + 1;
+        // Calculate SGPA for each student
+        state.students.forEach(student => {
+            student.sgpa = calculateSGPA(student);
         });
+        
+        // Initial sort by SGPA (default), then assign ranks
+        sortAndRankStudents();
         
         state.filteredStudents = [...state.students];
         
@@ -108,6 +154,18 @@ async function loadData() {
         console.error('Error loading data:', error);
         showError('Failed to load student data. Please refresh the page.');
     }
+}
+
+function sortAndRankStudents() {
+    if (state.rankingMethod === 'gpa') {
+        state.students.sort((a, b) => b.sgpa - a.sgpa);
+    } else {
+        state.students.sort((a, b) => b.percentage - a.percentage);
+    }
+    
+    state.students.forEach((student, index) => {
+        student.rank = index + 1;
+    });
 }
 
 // ============================================
@@ -154,17 +212,42 @@ function shortenProgramme(prog) {
     const mappings = {
         'BACHELOR OF TECHNOLOGY (ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING)': 'AI ML',
         'BACHELOR OF TECHNOLOGY (INDUSTRIAL INTERNET OF THINGS)': 'IIoT',
-        'BACHELOR OF TECHNOLOGY (ROBOTICS)': 'AR',
-        'BACHELOR OF TECHNOLOGY': 'AI DS'
+        'BACHELOR OF TECHNOLOGY (ROBOTICS)': 'Robotics',
+        'BACHELOR OF TECHNOLOGY (AUTOMATION AND ROBOTICS)': 'AR',
+        'BACHELOR OF TECHNOLOGY (ARTIFICIAL INTELLIGENCE AND DATA SCIENCE)': 'AI DS',
+        'BACHELOR OF TECHNOLOGY (ARTIFICIAL INTELLIGENCE & DATA SCIENCE)': 'AI DS'
     };
     
+    // Check for exact or partial matches
     for (const [full, short] of Object.entries(mappings)) {
-        if (prog.includes(full) || prog === full) {
+        if (prog.toUpperCase().includes(full) || prog.toUpperCase() === full) {
             return short;
         }
     }
     
-    // Fallback: just truncate
+    // Fallback: Check for keywords in the programme name
+    const progUpper = prog.toUpperCase();
+    
+    if (progUpper.includes('AUTOMATION') && progUpper.includes('ROBOTICS')) {
+        return 'AR';
+    }
+    if (progUpper.includes('ROBOTICS') && !progUpper.includes('AUTOMATION')) {
+        return 'Robotics';
+    }
+    if (progUpper.includes('ARTIFICIAL INTELLIGENCE') && progUpper.includes('MACHINE LEARNING')) {
+        return 'AI ML';
+    }
+    if (progUpper.includes('ARTIFICIAL INTELLIGENCE') && progUpper.includes('DATA SCIENCE')) {
+        return 'AI DS';
+    }
+    if (progUpper.includes('INDUSTRIAL') && progUpper.includes('INTERNET')) {
+        return 'IIoT';
+    }
+    if (progUpper.includes('IIOT') || progUpper.includes('I.I.O.T')) {
+        return 'IIoT';
+    }
+    
+    // Final fallback: just truncate
     return prog.length > 40 ? prog.substring(0, 37) + '...' : prog;
 }
 
@@ -198,8 +281,13 @@ function applyFilters() {
         return true;
     });
     
-    // Re-rank filtered students
-    state.filteredStudents.sort((a, b) => b.percentage - a.percentage);
+    // Re-rank filtered students based on current ranking method
+    if (state.rankingMethod === 'gpa') {
+        state.filteredStudents.sort((a, b) => b.sgpa - a.sgpa);
+    } else {
+        state.filteredStudents.sort((a, b) => b.percentage - a.percentage);
+    }
+    
     state.filteredStudents.forEach((student, index) => {
         student.filteredRank = index + 1;
     });
@@ -224,6 +312,51 @@ function resetAllFilters() {
     applyFilters();
 }
 
+function toggleRankingMethod() {
+    state.rankingMethod = state.rankingMethod === 'gpa' ? 'percentage' : 'gpa';
+    
+    // Update toggle button text
+    updateRankingToggleUI();
+    
+    // Re-sort and re-rank all students
+    sortAndRankStudents();
+    
+    // Re-apply filters to update filtered ranks
+    applyFilters();
+}
+
+function updateRankingToggleUI() {
+    const isGPA = state.rankingMethod === 'gpa';
+    
+    // Update toggle button
+    if (elements.rankingMethodToggle) {
+        elements.rankingMethodToggle.innerHTML = isGPA 
+            ? '<span class="toggle-active">SGPA</span> / <span class="toggle-inactive">%</span>'
+            : '<span class="toggle-inactive">SGPA</span> / <span class="toggle-active">%</span>';
+    }
+    
+    // Update stat labels
+    if (elements.avgLabel) {
+        elements.avgLabel.textContent = isGPA ? 'Avg SGPA' : 'Avg %';
+    }
+    if (elements.highestLabel) {
+        elements.highestLabel.textContent = isGPA ? 'Highest SGPA' : 'Highest';
+    }
+    
+    // Update table header
+    if (elements.scoreHeader) {
+        elements.scoreHeader.textContent = isGPA ? 'SGPA' : 'Percentage';
+    }
+    
+    // Update analytics labels
+    if (elements.analyticsAvgLabel) {
+        elements.analyticsAvgLabel.textContent = isGPA ? 'Average SGPA' : 'Average Percentage';
+    }
+    if (elements.analyticsHighLabel) {
+        elements.analyticsHighLabel.textContent = isGPA ? 'Highest SGPA' : 'Highest Score';
+    }
+}
+
 // ============================================
 // Display Updates
 // ============================================
@@ -236,15 +369,24 @@ function updateDisplay() {
 
 function updateStats() {
     const students = state.filteredStudents;
+    const isGPA = state.rankingMethod === 'gpa';
     
     elements.totalStudents.textContent = students.length;
     
     if (students.length > 0) {
-        const avg = students.reduce((sum, s) => sum + (s.percentage || 0), 0) / students.length;
-        elements.avgPercentage.textContent = avg.toFixed(1) + '%';
-        
-        const highest = Math.max(...students.map(s => s.percentage || 0));
-        elements.highestPercentage.textContent = highest.toFixed(1) + '%';
+        if (isGPA) {
+            const avg = students.reduce((sum, s) => sum + (s.sgpa || 0), 0) / students.length;
+            elements.avgPercentage.textContent = avg.toFixed(2);
+            
+            const highest = Math.max(...students.map(s => s.sgpa || 0));
+            elements.highestPercentage.textContent = highest.toFixed(2);
+        } else {
+            const avg = students.reduce((sum, s) => sum + (s.percentage || 0), 0) / students.length;
+            elements.avgPercentage.textContent = avg.toFixed(1) + '%';
+            
+            const highest = Math.max(...students.map(s => s.percentage || 0));
+            elements.highestPercentage.textContent = highest.toFixed(1) + '%';
+        }
     } else {
         elements.avgPercentage.textContent = '—';
         elements.highestPercentage.textContent = '—';
@@ -252,7 +394,8 @@ function updateStats() {
 }
 
 function updateTable() {
-    const { currentPage, itemsPerPage, filteredStudents, sortColumn, sortDirection } = state;
+    const { currentPage, itemsPerPage, filteredStudents, sortColumn, sortDirection, rankingMethod } = state;
+    const isGPA = rankingMethod === 'gpa';
     
     // Sort
     const sorted = [...filteredStudents].sort((a, b) => {
@@ -262,6 +405,12 @@ function updateTable() {
         if (sortColumn === 'name') {
             aVal = aVal?.toLowerCase() || '';
             bVal = bVal?.toLowerCase() || '';
+        }
+        
+        // Handle score column sorting based on ranking method
+        if (sortColumn === 'score') {
+            aVal = isGPA ? a.sgpa : a.percentage;
+            bVal = isGPA ? b.sgpa : b.percentage;
         }
         
         if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
@@ -275,29 +424,34 @@ function updateTable() {
     const pageData = sorted.slice(start, end);
     
     // Render
-    elements.ranklistBody.innerHTML = pageData.map(student => `
-        <tr data-roll="${student.roll_no}" tabindex="0" role="button">
-            <td class="rank-cell">
-                <span class="${getRankClass(student.filteredRank || student.rank)}">${student.filteredRank || student.rank}</span>
-            </td>
-            <td>
-                <div class="student-name">${student.name || 'N/A'}</div>
-                <div class="student-roll">${student.roll_no || 'N/A'}</div>
-            </td>
-            <td>
-                <span class="programme-badge">${shortenProgramme(student.programme)}</span>
-            </td>
-            <td class="mono">${student.semester || '—'}</td>
-            <td class="mono">${student.batch || '—'}</td>
-            <td>
-                <div class="percentage-cell">${student.percentage?.toFixed(1) || '—'}%</div>
-                <div class="percentage-bar">
-                    <div class="percentage-fill" style="width: ${student.percentage || 0}%"></div>
-                </div>
-            </td>
-            <td class="mono">${student.total_marks || '—'}/${student.max_marks || '—'}</td>
-        </tr>
-    `).join('');
+    elements.ranklistBody.innerHTML = pageData.map(student => {
+        const scoreDisplay = isGPA 
+            ? `<div class="score-cell">${student.sgpa?.toFixed(2) || '—'}</div>
+               <div class="score-sub">${student.percentage?.toFixed(1)}%</div>`
+            : `<div class="percentage-cell">${student.percentage?.toFixed(1) || '—'}%</div>
+               <div class="percentage-bar">
+                   <div class="percentage-fill" style="width: ${student.percentage || 0}%"></div>
+               </div>`;
+        
+        return `
+            <tr data-roll="${student.roll_no}" tabindex="0" role="button">
+                <td class="rank-cell">
+                    <span class="${getRankClass(student.filteredRank || student.rank)}">${student.filteredRank || student.rank}</span>
+                </td>
+                <td>
+                    <div class="student-name">${student.name || 'N/A'}</div>
+                    <div class="student-roll">${student.roll_no || 'N/A'}</div>
+                </td>
+                <td>
+                    <span class="programme-badge">${shortenProgramme(student.programme)}</span>
+                </td>
+                <td class="mono">${student.semester || '—'}</td>
+                <td class="mono">${student.batch || '—'}</td>
+                <td>${scoreDisplay}</td>
+                <td class="mono">${student.total_marks || '—'}/${student.max_marks || '—'}</td>
+            </tr>
+        `;
+    }).join('');
     
     // Update sort indicators
     document.querySelectorAll('th[data-sort]').forEach(th => {
@@ -369,16 +523,25 @@ function updatePagination() {
 // ============================================
 function updateAnalytics() {
     const students = state.filteredStudents;
+    const isGPA = state.rankingMethod === 'gpa';
     
     // Summary cards
     elements.analyticsTotal.textContent = students.length;
     
     if (students.length > 0) {
-        const avg = students.reduce((sum, s) => sum + (s.percentage || 0), 0) / students.length;
-        elements.analyticsAvg.textContent = avg.toFixed(1) + '%';
-        
-        const highest = Math.max(...students.map(s => s.percentage || 0));
-        elements.analyticsHigh.textContent = highest.toFixed(1) + '%';
+        if (isGPA) {
+            const avg = students.reduce((sum, s) => sum + (s.sgpa || 0), 0) / students.length;
+            elements.analyticsAvg.textContent = avg.toFixed(2);
+            
+            const highest = Math.max(...students.map(s => s.sgpa || 0));
+            elements.analyticsHigh.textContent = highest.toFixed(2);
+        } else {
+            const avg = students.reduce((sum, s) => sum + (s.percentage || 0), 0) / students.length;
+            elements.analyticsAvg.textContent = avg.toFixed(1) + '%';
+            
+            const highest = Math.max(...students.map(s => s.percentage || 0));
+            elements.analyticsHigh.textContent = highest.toFixed(1) + '%';
+        }
         
         const passCount = students.filter(s => s.percentage >= 40).length;
         const passRate = (passCount / students.length * 100).toFixed(0);
@@ -392,7 +555,7 @@ function updateAnalytics() {
     // Grade distribution
     updateGradeChart();
     
-    // Percentage distribution
+    // Percentage/GPA distribution
     updatePercentageChart();
     
     // Top performers
@@ -428,53 +591,99 @@ function updateGradeChart() {
 
 function updatePercentageChart() {
     const students = state.filteredStudents;
-    const ranges = {
-        '90-100%': 0,
-        '80-89%': 0,
-        '70-79%': 0,
-        '60-69%': 0,
-        '50-59%': 0,
-        '40-49%': 0,
-        'Below 40%': 0
-    };
+    const isGPA = state.rankingMethod === 'gpa';
     
-    students.forEach(student => {
-        const p = student.percentage || 0;
-        if (p >= 90) ranges['90-100%']++;
-        else if (p >= 80) ranges['80-89%']++;
-        else if (p >= 70) ranges['70-79%']++;
-        else if (p >= 60) ranges['60-69%']++;
-        else if (p >= 50) ranges['50-59%']++;
-        else if (p >= 40) ranges['40-49%']++;
-        else ranges['Below 40%']++;
-    });
-    
-    const maxCount = Math.max(...Object.values(ranges), 1);
-    
-    elements.percentageChart.innerHTML = Object.entries(ranges).map(([range, count]) => `
-        <div class="bar-item">
-            <span class="bar-label">${range}</span>
-            <div class="bar-track">
-                <div class="bar-fill" style="width: ${(count / maxCount * 100)}%"></div>
+    if (isGPA) {
+        // GPA distribution
+        const ranges = {
+            '9.0 - 10.0': 0,
+            '8.0 - 8.99': 0,
+            '7.0 - 7.99': 0,
+            '6.0 - 6.99': 0,
+            '5.0 - 5.99': 0,
+            '4.0 - 4.99': 0,
+            'Below 4.0': 0
+        };
+        
+        students.forEach(student => {
+            const gpa = student.sgpa || 0;
+            if (gpa >= 9) ranges['9.0 - 10.0']++;
+            else if (gpa >= 8) ranges['8.0 - 8.99']++;
+            else if (gpa >= 7) ranges['7.0 - 7.99']++;
+            else if (gpa >= 6) ranges['6.0 - 6.99']++;
+            else if (gpa >= 5) ranges['5.0 - 5.99']++;
+            else if (gpa >= 4) ranges['4.0 - 4.99']++;
+            else ranges['Below 4.0']++;
+        });
+        
+        const maxCount = Math.max(...Object.values(ranges), 1);
+        
+        elements.percentageChart.innerHTML = Object.entries(ranges).map(([range, count]) => `
+            <div class="bar-item">
+                <span class="bar-label">${range}</span>
+                <div class="bar-track">
+                    <div class="bar-fill" style="width: ${(count / maxCount * 100)}%"></div>
+                </div>
+                <span class="bar-value">${count}</span>
             </div>
-            <span class="bar-value">${count}</span>
-        </div>
-    `).join('');
+        `).join('');
+    } else {
+        // Percentage distribution
+        const ranges = {
+            '90-100%': 0,
+            '80-89%': 0,
+            '70-79%': 0,
+            '60-69%': 0,
+            '50-59%': 0,
+            '40-49%': 0,
+            'Below 40%': 0
+        };
+        
+        students.forEach(student => {
+            const p = student.percentage || 0;
+            if (p >= 90) ranges['90-100%']++;
+            else if (p >= 80) ranges['80-89%']++;
+            else if (p >= 70) ranges['70-79%']++;
+            else if (p >= 60) ranges['60-69%']++;
+            else if (p >= 50) ranges['50-59%']++;
+            else if (p >= 40) ranges['40-49%']++;
+            else ranges['Below 40%']++;
+        });
+        
+        const maxCount = Math.max(...Object.values(ranges), 1);
+        
+        elements.percentageChart.innerHTML = Object.entries(ranges).map(([range, count]) => `
+            <div class="bar-item">
+                <span class="bar-label">${range}</span>
+                <div class="bar-track">
+                    <div class="bar-fill" style="width: ${(count / maxCount * 100)}%"></div>
+                </div>
+                <span class="bar-value">${count}</span>
+            </div>
+        `).join('');
+    }
 }
 
 function updateTopPerformers() {
     const top10 = state.filteredStudents.slice(0, 10);
+    const isGPA = state.rankingMethod === 'gpa';
     
-    elements.topPerformers.innerHTML = top10.map((student, index) => `
-        <div class="performer-card" data-roll="${student.roll_no}" tabindex="0" role="button">
-            <span class="performer-rank">${index + 1}</span>
-            <div class="performer-info">
-                <div class="performer-name">${student.name || 'N/A'}</div>
-                <div class="performer-details">${student.roll_no} · ${shortenProgramme(student.programme)}</div>
+    elements.topPerformers.innerHTML = top10.map((student, index) => {
+        const scoreDisplay = isGPA 
+            ? `${student.sgpa?.toFixed(2)}` 
+            : `${student.percentage?.toFixed(1)}%`;
+        
+        return `
+            <div class="performer-card" data-roll="${student.roll_no}" tabindex="0" role="button">
+                <span class="performer-rank">${index + 1}</span>
+                <div class="performer-info">
+                    <div class="performer-name">${student.name || 'N/A'}</div>
+                    <div class="performer-details">${student.roll_no} · ${shortenProgramme(student.programme)}</div>
+                </div>
+                <span class="performer-percentage">${scoreDisplay}</span>
             </div>
-            <span class="performer-percentage">${student.percentage?.toFixed(1)}%</span>
-        </div>
-    `).join('');
+        `;
+    }).join('');
 }
 
 // ============================================
@@ -549,6 +758,10 @@ function showSubjectAnalysis(paperId) {
     const passCount = subjectData.filter(s => s.grade && s.grade !== 'F').length;
     const passRate = (passCount / subjectData.length * 100).toFixed(0);
     
+    // Calculate average grade points
+    const gradePoints = subjectData.map(s => gradeMap[s.grade] || 0);
+    const avgGP = gradePoints.reduce((a, b) => a + b, 0) / gradePoints.length;
+    
     // Grade distribution
     const grades = { 'O': 0, 'A+': 0, 'A': 0, 'B+': 0, 'B': 0, 'C': 0, 'P': 0, 'F': 0 };
     subjectData.forEach(s => {
@@ -566,11 +779,11 @@ function showSubjectAnalysis(paperId) {
                 <div class="card-value">${subjectData.length}</div>
             </div>
             <div class="card">
-                <div class="card-label">Average</div>
-                <div class="card-value">${avg.toFixed(1)}</div>
+                <div class="card-label">Avg Grade Point</div>
+                <div class="card-value">${avgGP.toFixed(2)}</div>
             </div>
             <div class="card">
-                <div class="card-label">Highest</div>
+                <div class="card-label">Highest Marks</div>
                 <div class="card-value">${highest}</div>
             </div>
             <div class="card">
@@ -646,6 +859,10 @@ function showStudentModal(rollNo) {
         <div class="detail-item">
             <span class="detail-label">Rank</span>
             <span class="detail-value">#${student.filteredRank || student.rank}</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">SGPA</span>
+            <span class="detail-value">${student.sgpa?.toFixed(2) || '—'}</span>
         </div>
         <div class="detail-item">
             <span class="detail-label">Percentage</span>
@@ -757,6 +974,11 @@ function initEventListeners() {
         // Optionally, reload the page completely
         // window.location.reload();
     });
+
+    // Ranking method toggle
+    if (elements.rankingMethodToggle) {
+        elements.rankingMethodToggle.addEventListener('click', toggleRankingMethod);
+    }
 
     // Filter changes
     elements.programmeFilter.addEventListener('change', (e) => {
@@ -922,5 +1144,6 @@ function initEventListeners() {
 // ============================================
 document.addEventListener('DOMContentLoaded', () => {
     initEventListeners();
+    updateRankingToggleUI(); // Set initial UI state
     loadData();
 });
